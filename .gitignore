@@ -1,0 +1,20 @@
+# Secrets — never committed.
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# uv workspace member build artifacts
+collectors/*/build/
+collectors/*/dist/
+uv.lock.bak
+
+# OS
+.DS_Store

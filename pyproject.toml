@@ -1,0 +1,21 @@
+[project]
+name = "public-company-market-sizing-benchmark"
+version = "0.1.0"
+description = "Phase 3: uv workspace root for the two Dockerized collectors (SEC EDGAR/XBRL, BLS/Census) landing raw data into Snowflake's MARKET_SIZING_DB. See docs/roadmap.md and docs/decisions/0003-phase3-collector-architecture-and-xbrl-normalization.md."
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "collectors/common",
+    "collectors/edgar",
+    "collectors/bls_census",
+]

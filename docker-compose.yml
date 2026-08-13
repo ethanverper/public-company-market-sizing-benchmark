@@ -1,0 +1,46 @@
+# Two independent, one-shot collector services. Each is a batch job, not a
+# long-running server — trigger a single collection pass with:
+#   docker compose run --rm edgar-collector
+#   docker compose run --rm bls-census-collector
+# `docker compose up` also works (runs both once, in parallel, then exits,
+# since neither restarts on its own).
+#
+# Credential scoping (same discipline as cross-cloud-spend-trace's
+# docs/decisions/0008-phase7-security-review.md finding 1): each service
+# lists only the env vars it actually uses, explicitly, rather than
+# `env_file: .env` (which would inject every credential into every
+# container's process environment). Compose still reads the root `.env`
+# automatically for `${VAR}` interpolation below — Compose's own
+# file-interpolation mechanism, distinct from `env_file:` — so Ethan's single
+# `.env` file doesn't need to be split.
+
+services:
+  edgar-collector:
+    build:
+      context: .
+      dockerfile: collectors/edgar/Dockerfile
+    environment:
+      SEC_EDGAR_USER_AGENT: ${SEC_EDGAR_USER_AGENT}
+      SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT}
+      SNOWFLAKE_USER: ${SNOWFLAKE_USER}
+      SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD}
+      SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE}
+      SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE}
+      EDGAR_TARGET_SIC: ${EDGAR_TARGET_SIC}
+      EDGAR_MAX_COMPANIES: ${EDGAR_MAX_COMPANIES}
+    restart: "no"
+
+  bls-census-collector:
+    build:
+      context: .
+      dockerfile: collectors/bls_census/Dockerfile
+    environment:
+      BLS_API_KEY: ${BLS_API_KEY}
+      CENSUS_API_KEY: ${CENSUS_API_KEY}
+      SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT}
+      SNOWFLAKE_USER: ${SNOWFLAKE_USER}
+      SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD}
+      SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE}
+      SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE}
+      BLS_CENSUS_TARGET_NAICS: ${BLS_CENSUS_TARGET_NAICS}
+    restart: "no"
