@@ -1,0 +1,19 @@
+# Committed (no literal secrets) — every value is env_var()-sourced from the
+# same root .env the collectors already use (SNOWFLAKE_* vars), matching this
+# project's standing credential-handling discipline (see .env.example).
+# Run dbt from the repo root with --profiles-dir transform, or export
+# DBT_PROFILES_DIR=transform.
+market_sizing:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
+      database: MARKET_SIZING_DB
+      schema: TRANSFORM
+      threads: 4
+      client_session_keep_alive: false

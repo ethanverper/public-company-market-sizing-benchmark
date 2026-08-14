@@ -1,0 +1,157 @@
+version: 2
+
+models:
+  - name: mart_comp_financials
+    description: >
+      "Comp financials" mart — decision 0002 section 3's four-category
+      benchmarking dimension set (Growth & Scale; Profitability Waterfall;
+      Cost & Investment Intensity; Capital Efficiency & Balance-Sheet
+      Health), computed as real ratios on top of Phase 3's IS_RESOLVED_PRIMARY
+      XBRL facts. One row per company per fiscal period. Peer-set
+      eligibility (decision 0002 issue-tree node B1: revenue floor, filing
+      freshness) is surfaced as a flag (meets_peer_set_criteria), not
+      applied as a filter — every filer stays in this mart, including
+      shells/micro-caps, so Phase 6's benchmarking-statistics layer decides
+      peer-set membership rather than this mart deciding it silently.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cik
+              - period_end
+    columns:
+      - name: cik
+        tests:
+          - not_null
+      - name: period_end
+        tests:
+          - not_null
+      - name: sic
+        tests:
+          - not_null
+      - name: fiscal_year
+        description: Calendar year of period_end — a documented approximation given real fiscal-year-end misalignment across comps (decision 0002 section 5's disclosed limitation).
+        tests:
+          - not_null
+      - name: revenue
+        description: Category A. Entity-total revenue, USD (no segment breakout available — decision 0003's disclosed scope boundary).
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: revenue_growth_yoy
+        description: Category A. (revenue_t - revenue_t-1) / revenue_t-1, NULL when no prior resolved-revenue period exists for this company.
+      - name: revenue_cagr_3yr
+        description: Category A. 3-year revenue CAGR, NULL when fewer than 3 prior resolved-revenue periods exist.
+      - name: gross_margin
+        description: Category B. gross_profit / revenue. gross_profit is the directly-tagged GrossProfit XBRL fact where disclosed, else derived as revenue - cost_of_revenue (see model doc block) — gross_profit_is_derived discloses which.
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -5
+                max_value: 1.5
+                inclusive: true
+              config:
+                where: "meets_peer_set_criteria"
+      - name: operating_margin
+        description: Category B. operating_income / revenue.
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -20
+                max_value: 1.5
+                inclusive: true
+              config:
+                where: "meets_peer_set_criteria"
+      - name: net_margin
+        description: Category B. net_income / revenue. Lower-comparability caveat per decision 0002 (distorted by tax jurisdiction and one-offs) — included, not excluded.
+      - name: sga_pct_revenue
+        description: Category C. sga_expense / revenue.
+      - name: rnd_pct_revenue
+        description: Category C. rnd_expense / revenue. NULL, not zero, for filers that never disclose an R&D tag (e.g. this project's own ACI Worldwide spot-check) — decision 0002's "exclude rather than guess" default.
+      - name: asset_turnover
+        description: Category D. revenue / total_assets.
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 50
+                inclusive: true
+              config:
+                where: "meets_peer_set_criteria"
+      - name: leverage_debt_to_equity
+        description: Category D. (long_term_debt + current_debt) / stockholders_equity. total_debt_is_unknown discloses when both debt components are unresolved (NULL numerator components coalesced to 0 would otherwise silently understate leverage as zero).
+      - name: meets_peer_set_criteria
+        description: >
+          TRUE when this company/period passes decision 0002 B1's stated
+          benchmarking-peer-set rules: resolved revenue >= $1M (excludes
+          immaterial shells), and the company's most recent 10-K was filed
+          within the last 18 months (excludes stale filers). A disclosed
+          flag for Phase 6 to filter on, not applied here.
+
+  - name: mart_market_sizing
+    description: >
+      "Market sizing" mart — decision 0002 section 2's two-lens TAM
+      methodology. One row per (sic, fiscal_year): Lens 1 (bottom-up,
+      aggregated from mart_comp_financials) against Lens 2 (top-down, BLS
+      QCEW / Census Economic Census via the SIC<->NAICS crosswalk), with the
+      named Public Market Coverage ratio between them. The two lenses are
+      deliberately not expected to converge (see model doc block) — a large
+      gap is the informative output, not an error.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - sic
+              - fiscal_year
+    columns:
+      - name: sic
+        tests:
+          - not_null
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: lens1_public_company_revenue
+        description: Sum of resolved revenue across every matched-SIC filer with a resolved revenue fact for this fiscal year (Lens 1, decision 0002 section 2).
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: filer_count
+        description: Distinct CIK count contributing to lens1_public_company_revenue — the "n" decision 0002 requires every TAM figure to carry inline.
+        tests:
+          - not_null
+      - name: lens2_total_industry_receipts
+        description: Census Economic Census total receipts (public + private establishments) for the crosswalked NAICS code, in whole USD (Lens 2, decision 0002 section 2's primary receipts source).
+      - name: public_market_coverage_ratio
+        description: lens1_public_company_revenue / lens2_total_industry_receipts — decision 0002's named reconciliation figure.
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 20
+                inclusive: true
+      - name: coverage_interpretation
+        description: "decision 0002's interpretation bands: public_company_dominated (>70%), meaningful_private_share (30-70%), private_company_dominated (<30%), or no_lens2_data when Lens 2 didn't resolve for this SIC/year."
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - public_company_dominated
+                  - meaningful_private_share
+                  - private_company_dominated
+                  - no_lens2_data
+      - name: investigate_flag
+        description: "decision 0002's named investigation triggers: investigate_crosswalk_or_segment_mismatch (ratio > 100%) or investigate_comp_set_too_narrow (ratio < 10% with a non-trivial filer count, n >= 5). NULL when neither condition fires."
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - investigate_crosswalk_or_segment_mismatch
+                  - investigate_comp_set_too_narrow
+                quote: true
+              config:
+                where: "investigate_flag is not null"

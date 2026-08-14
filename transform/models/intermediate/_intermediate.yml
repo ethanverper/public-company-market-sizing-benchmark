@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: int_edgar_financials_pivoted
+    description: >
+      One row per (cik, period_end), pivoted from stg_edgar__xbrl_facts'
+      long form to wide form — one column per canonical XBRL concept, NULL
+      where that concept never resolved for that company/period (decision
+      0002's "exclude rather than guess" default, carried through rather
+      than defaulted to zero).
+    columns:
+      - name: cik
+        tests:
+          - not_null
+      - name: period_end
+        tests:
+          - not_null
+      - name: revenue
+        description: Entity-total revenue (decision 0003's disclosed scope boundary — no segment-level breakout available from SEC's companyfacts API).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cik
+              - period_end

@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Phase 3/4's landing schema (`MARKET_SIZING_DB.RAW`, DDL in
+      `sql/001_raw_schema.sql`). Append-only: collectors INSERT, never
+      MERGE/upsert, so every table here carries duplicate rows across
+      repeated collector runs by design — staging models are where dedup
+      happens (see each staging model's own doc block), never here.
+    database: MARKET_SIZING_DB
+    schema: RAW
+    tables:
+      - name: edgar_companies
+        description: Company dimension (CIK, name, SIC) discovered per SIC-code pull.
+      - name: sec_sic_index
+        description: Raw SIC -> CIK discovery list, kept separate from the enriched EDGAR_COMPANIES.
+      - name: edgar_xbrl_facts
+        description: >
+          Long-form, tag-normalized XBRL facts. One row per (CIK, canonical
+          concept, candidate XBRL tag, fiscal period) actually observed,
+          flagged IS_RESOLVED_PRIMARY / RESOLUTION_RANK by
+          `market_sizing_common.xbrl_concepts.resolve_concept` (decision 0003).
+      - name: bls_qcew_industry
+        description: BLS QCEW national establishment-count/wage data, REQUESTED_ vs RESOLVED_ industry code disclosed per decision 0003 section 3.
+      - name: census_industry_receipts
+        description: Census Economic Census receipts/establishment data (decision 0002 Lens 2's primary receipts source).

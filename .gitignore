@@ -22,5 +22,13 @@ uv.lock.bak
 orchestration/.venv-airflow/
 orchestration/airflow_home/
 
+# Phase 5 dbt transform — local venv + dbt's own run artifacts. Never
+# committed; see transform/README.md for how to recreate from scratch.
+transform/.venv-dbt/
+transform/target/
+transform/dbt_packages/
+transform/logs/
+transform/.user.yml
+
 # OS
 .DS_Store

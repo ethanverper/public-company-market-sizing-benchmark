@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: stg_edgar__companies
+    description: >
+      One row per CIK (company dimension), deduped from RAW.EDGAR_COMPANIES'
+      append-only landing to the most-recently-ingested row per CIK.
+    columns:
+      - name: cik
+        description: SEC Central Index Key, the stable company identifier used across every EDGAR-sourced table in this project.
+        tests:
+          - not_null
+          - unique
+      - name: sic
+        description: Filer's primary 4-digit SIC code as self-reported to EDGAR.
+        tests:
+          - not_null
+
+  - name: stg_edgar__xbrl_facts
+    description: >
+      Resolved (IS_RESOLVED_PRIMARY = TRUE only), deduped XBRL facts — the
+      winning value per (CIK, canonical concept, fiscal period) after
+      xbrl_concepts.resolve_concept's tag-priority fallback (decision 0003).
+      One row per (cik, canonical_concept, period_end).
+    columns:
+      - name: cik
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_edgar__companies')
+                field: cik
+      - name: canonical_concept
+        description: One of the 12 canonical financial concepts decision 0002 names (revenue, gross_profit, total_assets, ...).
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - revenue
+                  - cost_of_revenue
+                  - gross_profit
+                  - operating_income
+                  - net_income
+                  - sga_expense
+                  - rnd_expense
+                  - total_assets
+                  - stockholders_equity
+                  - long_term_debt
+                  - current_debt
+                  - depreciation_amortization
+      - name: period_end
+        tests:
+          - not_null
+      - name: value
+        description: The resolved fact's dollar value, as filed (USD, whole dollars).
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cik
+              - canonical_concept
+              - period_end
+
+  - name: stg_bls__qcew_industry
+    description: Deduped BLS QCEW national establishment-count/wage rows, one per (resolved industry code, area, ownership code, aggregation level, year, quarter).
+    columns:
+      - name: resolved_industry_code
+        tests:
+          - not_null
+      - name: own_code
+        description: "BLS ownership code: 1=Federal, 2=State, 3=Local government, 5=Private. This project's Lens 2 usage filters to '5' (private) only."
+        tests:
+          - not_null
+
+  - name: stg_census__industry_receipts
+    description: Deduped Census Economic Census receipts rows, one per (NAICS code, dataset, vintage year, geo level). RECEIPTS/ANNUAL_PAYROLL converted from Census's native $-thousands convention to whole USD.
+    columns:
+      - name: naics_code
+        tests:
+          - not_null
+      - name: receipts_usd
+        description: Total industry receipts across all establishments (public and private), in whole USD — decision 0002 Lens 2's headline figure.
+        tests:
+          - not_null
+
+  - name: stg_sic_naics_crosswalk
+    description: >
+      The official Census Bureau 1987-SIC-to-1997-NAICS concordance
+      (census.gov/naics/concordances/1987_SIC_to_1997_NAICS.xls), pass-
+      through from the sic_naics_crosswalk seed. match_type='whole' means
+      the SIC code's entire scope maps to this one NAICS code; 'partial'
+      means the SIC code's real-world scope splits across multiple NAICS
+      codes (both landed, so the split itself is visible rather than
+      collapsed into one arbitrary "primary" mapping upstream of this
+      model).
+    columns:
+      - name: sic
+        tests:
+          - not_null
+      - name: naics
+        tests:
+          - not_null
