@@ -37,6 +37,25 @@ def connect():
     )
 
 
+def parse_ddl_statements(sql_text: str) -> list[str]:
+    """Splits a .sql file's text into individual executable statements.
+    Strips `-- ...` line comments BEFORE splitting on ";" — several of
+    sql/001_raw_schema.sql's comments contain semicolons in ordinary prose
+    (e.g. "comma-joined; a company can have >1"), and a naive split-on-";"
+    over the raw text turns each such comment into a spurious statement
+    boundary, corrupting the real CREATE TABLE it was documenting (caught
+    live: `SQL compilation error: syntax error ... unexpected 'a'`, from a
+    stray "a company can have >1" fragment run as its own statement).
+    Stripping comments first, per line, avoids depending on comments never
+    containing a semicolon."""
+    comment_free_lines = []
+    for line in sql_text.splitlines():
+        idx = line.find("--")
+        comment_free_lines.append(line[:idx] if idx != -1 else line)
+    comment_free_sql = "\n".join(comment_free_lines)
+    return [s.strip() for s in comment_free_sql.split(";") if s.strip()]
+
+
 def ensure_schema(conn) -> None:
     """Applies sql/001_raw_schema.sql idempotently (every statement is
     CREATE ... IF NOT EXISTS). Run at the start of every collector invocation
@@ -44,14 +63,10 @@ def ensure_schema(conn) -> None:
     pull, is always applied before landing data — never a manually-run,
     easily-forgotten one-off step."""
     sql_text = _SCHEMA_SQL_PATH.read_text()
-    statements = [s.strip() for s in sql_text.split(";") if s.strip() and not s.strip().startswith("--")]
+    statements = parse_ddl_statements(sql_text)
     cur = conn.cursor()
     try:
         for stmt in statements:
-            # Strip full-line leading comments a split-on-";" can leave behind;
-            # comment-only fragments have no executable content.
-            if not any(line.strip() and not line.strip().startswith("--") for line in stmt.splitlines()):
-                continue
             cur.execute(stmt)
         logger.info("snowflake: applied %d DDL statements from %s", len(statements), _SCHEMA_SQL_PATH)
     finally:

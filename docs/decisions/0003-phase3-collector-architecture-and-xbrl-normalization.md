@@ -141,26 +141,39 @@ unlike its data endpoint, needs no key).
 Both collectors are real, live-tested against their real APIs (EDGAR: full
 suite, no key needed at all; BLS QCEW: full suite, no key needed; Census:
 one live test of the real "missing key" behavior, full data-pull test gated
-`skipif` on `CENSUS_API_KEY` being set). **One piece is not yet live-verified:
-the actual Snowflake `INSERT`s.** No `.env` file or `SNOWFLAKE_ACCOUNT` /
-`SNOWFLAKE_USER` / `SNOWFLAKE_PASSWORD` / `CENSUS_API_KEY` were found on disk
-or in the shell environment while building this phase, despite Phase 1's
-roadmap entry marking the Snowflake infrastructure and both API keys as done
-— checked the project directory, the repo root, and process environment
-variables; none were present. `market_sizing_common.snowflake_io.connect()`
-and `CensusClient` both raise a clear `RuntimeError` via `require_env` rather
-than silently no-op-ing when these are missing, so this is a visible,
-loud gap, not a silently-skipped one. The DDL, load helpers, and both
-collectors' Snowflake-writing code paths are built and structurally
-consistent with Phase 1's documented `MARKET_SIZING_SVC` /
-`MARKET_SIZING_READER` / `SPEND_LENS_WH` setup, but the actual `INSERT INTO
-MARKET_SIZING_DB.RAW...` calls have never executed against a real Snowflake
-account. Real end-to-end Snowflake verification (row counts actually landed,
-`ensure_schema()` actually creating the schema) is the concrete next step
-once Ethan supplies real values in `.env` (copy from `.env.example`) — no
-code changes anticipated, just running `docker compose run --rm
-edgar-collector` / `bls-census-collector` for real, or `uv run --package
-market-sizing-edgar-collector python -m edgar_collector` locally.
+`skipif` on `CENSUS_API_KEY` being set).
+
+**Update, same day**: Ethan supplied a real `.env` (real Snowflake
+credentials + `CENSUS_API_KEY`), and both collectors' `main.run()` were
+re-run for real end-to-end — live SEC EDGAR/BLS/Census APIs *and* the real
+`MARKET_SIZING_DB` Snowflake account — with results confirmed by an
+independent read-back query, not just the collectors' own log output. Real
+row counts landed: 100 (`RAW.SEC_SIC_INDEX`), 25 (`RAW.EDGAR_COMPANIES`), 809
+(`RAW.EDGAR_XBRL_FACTS`), 4 (`RAW.BLS_QCEW_INDUSTRY`), 1
+(`RAW.CENSUS_INDUSTRY_RECEIPTS`). This run caught a real bug the
+collection-logic-only tests never exercised: `ensure_schema()`'s naive
+split-on-`;` DDL parser broke on a semicolon inside an ordinary prose
+comment (`-- comma-joined; a company can have >1`), silently corrupting the
+`EDGAR_COMPANIES` `CREATE TABLE` into two statements — the second one
+starting mid-sentence (`a company can have >1...`) — which failed against
+the real Snowflake account with `SQL compilation error: syntax error ...
+unexpected 'a'`. Fixed by stripping `--` line comments before splitting on
+`;` (now `market_sizing_common.snowflake_io.parse_ddl_statements`, unit
+tested directly in `collectors/common/tests/test_snowflake_io.py` including
+a test that parses the real `sql/001_raw_schema.sql` file and asserts the
+exact expected statement count). A concrete illustration of why this
+project's "live tests over mocking" precedent matters: a fixture-based mock
+of `ensure_schema()` would never have caught this, since the bug was in how
+real SQL text was parsed against a real server's real parser, not in any
+Python logic a mock would have exercised.
+
+Docker image builds remain unverified — no reachable Docker daemon in the
+sandbox this was built in (Docker Desktop not present under a discoverable
+name; `colima start` fails on a Rosetta/lima architecture mismatch on this
+machine). The Dockerfiles `COPY` the exact source that was live-tested via
+`uv run` outside Docker, so the underlying collector logic is proven; only
+the container build step itself is unverified, left for Ethan to confirm
+locally.
 
 Also carried forward as open items for Phase 5/6, not silently resolved
 here: segment-level revenue is out of Phase 3's reach (section 2); BLS QCEW
