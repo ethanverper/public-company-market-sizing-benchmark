@@ -16,5 +16,11 @@ collectors/*/build/
 collectors/*/dist/
 uv.lock.bak
 
+# Phase 4 Airflow orchestration — local venv + local AIRFLOW_HOME state
+# (metadata db, logs, generated auth passwords). Never committed; see
+# orchestration/README.md for how to recreate both from scratch.
+orchestration/.venv-airflow/
+orchestration/airflow_home/
+
 # OS
 .DS_Store
