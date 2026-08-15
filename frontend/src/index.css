@@ -1,0 +1,202 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Self-hosted, per docs/decisions/0007-...md §4: Source Serif 4 (display),
+   Public Sans (body/UI -- the U.S. GSA's own civic-data typeface, paired
+   deliberately with this project's federal-data backbone), IBM Plex Mono
+   (every tabular/numeric figure). No CDN <link>, no external font
+   dependency at runtime -- same discipline cross-cloud-spend-trace's
+   decision 0006 already established for its own fonts. */
+@import "@fontsource/source-serif-4/400.css";
+@import "@fontsource/source-serif-4/400-italic.css";
+@import "@fontsource-variable/public-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-serif);
+    --font-serif: 'Source Serif 4', Georgia, serif;
+    --font-sans: 'Public Sans Variable', 'Public Sans', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+
+    /* decision 0007 §3/§7: the project's own honesty-machinery color
+       vocabulary, not generic shadcn tokens. */
+    --color-caution: var(--caution);
+    --color-caution-foreground: var(--caution-foreground);
+    --color-assured: var(--assured);
+    --color-assured-foreground: var(--assured-foreground);
+    --color-quartile-1: var(--quartile-1);
+    --color-quartile-2: var(--quartile-2);
+    --color-quartile-3: var(--quartile-3);
+    --color-quartile-4: var(--quartile-4);
+    --color-not-eligible: var(--not-eligible);
+
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Light mode is the DEFAULT (decision 0007 §1/§3) -- a deliberate departure
+   from factor-attribution-lens (graphite-navy default) and
+   cross-cloud-spend-trace (near-black zinc default). This tool reads as a
+   document a visitor reads, not an instrument monitored continuously. */
+:root {
+    --background: #F7F8FA;
+    --foreground: #12151B;
+    --card: #FFFFFF;
+    --card-foreground: #12151B;
+    --popover: #FFFFFF;
+    --popover-foreground: #12151B;
+    --primary: #1E3A5F;
+    --primary-foreground: #F7F8FA;
+    --secondary: #EAEDF1;
+    --secondary-foreground: #12151B;
+    --muted: #EAEDF1;
+    --muted-foreground: #5B6472;
+    --accent: #1E3A5F;
+    --accent-foreground: #F7F8FA;
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: #DDE1E7;
+    --input: #DDE1E7;
+    --ring: #1E3A5F;
+    --chart-1: #1E3A5F;
+    --chart-2: #5C7FA6;
+    --chart-3: #AFC2D9;
+    --chart-4: #A9642A;
+    --chart-5: #2F5233;
+    --radius: 0.5rem;
+
+    /* Semantic-only -- never decorative brand chrome (decision 0007 §3).
+       Nudged one step darker than decision 0007's own literal hex
+       (#A9642A) to clear the dataviz skill's 4.5:1 text-contrast floor as
+       body/label text, not just a fill -- same amber family, verified via
+       scripts/validate_palette.js's contrast() (see docs/decisions/0008-...md). */
+    --caution: #8F5620;
+    --caution-foreground: #FFF8F1;
+    --assured: #2F5233;
+    --assured-foreground: #F3FAF4;
+
+    /* Single-hue-sequential navy scale for quartile_position -- deliberately
+       never diverging red-to-green (decision 0006 §2 / 0007 §3/§7).
+       Re-stepped from decision 0007's own literal hexes to pass the dataviz
+       skill's ordinal-ramp validator (`--ordinal`, light-end contrast >= 2:1
+       against the card surface) -- same single navy hue, same light-to-dark
+       direction, all four checks PASS (docs/decisions/0008-...md). */
+    --quartile-1: #A3B9D5; /* bottom_quartile */
+    --quartile-2: #7C9AC0; /* below_median */
+    --quartile-3: #3D5F8A; /* above_median */
+    --quartile-4: #1E3A5F; /* top_quartile */
+    --not-eligible: #8891A0;
+
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #12151B;
+    --sidebar-primary: #1E3A5F;
+    --sidebar-primary-foreground: #F7F8FA;
+    --sidebar-accent: #EAEDF1;
+    --sidebar-accent-foreground: #12151B;
+    --sidebar-border: #DDE1E7;
+    --sidebar-ring: #1E3A5F;
+}
+
+.dark {
+    --background: #0E1116;
+    --foreground: #F2F1EC;
+    --card: #171B22;
+    --card-foreground: #F2F1EC;
+    --popover: #171B22;
+    --popover-foreground: #F2F1EC;
+    --primary: #7FA8D9;
+    --primary-foreground: #0E1116;
+    --secondary: #1E232B;
+    --secondary-foreground: #F2F1EC;
+    --muted: #1E232B;
+    --muted-foreground: #9AA3B0;
+    --accent: #7FA8D9;
+    --accent-foreground: #0E1116;
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: #262C36;
+    --input: #262C36;
+    --ring: #7FA8D9;
+    --chart-1: #7FA8D9;
+    --chart-2: #5C7FA6;
+    --chart-3: #35496A;
+    --chart-4: #D4915C;
+    --chart-5: #7FA588;
+
+    --caution: #D4915C;
+    --caution-foreground: #241705;
+    --assured: #7FA588;
+    --assured-foreground: #0B1710;
+
+    --quartile-1: #3A4E6C; /* bottom_quartile */
+    --quartile-2: #4E6E9C; /* below_median */
+    --quartile-3: #6C93C4; /* above_median */
+    --quartile-4: #7FA8D9; /* top_quartile */
+    --not-eligible: #565E6B;
+
+    --sidebar: #171B22;
+    --sidebar-foreground: #F2F1EC;
+    --sidebar-primary: #7FA8D9;
+    --sidebar-primary-foreground: #0E1116;
+    --sidebar-accent: #1E232B;
+    --sidebar-accent-foreground: #F2F1EC;
+    --sidebar-border: #262C36;
+    --sidebar-ring: #7FA8D9;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground font-sans;
+    }
+  html {
+    @apply font-sans;
+    }
+  h1, h2, h3, .font-display {
+    @apply font-serif;
+  }
+  .font-mono, code, .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
