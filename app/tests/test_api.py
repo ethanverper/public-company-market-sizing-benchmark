@@ -125,14 +125,33 @@ def test_companies_endpoint_returns_real_entity_names():
     assert "3D SYSTEMS CORP" in names
 
 
-def test_interpretation_is_honestly_pending_phase_9():
-    """No entry exists yet in app/content/interpretation.py -- verifies the
-    Phase 8->9 handoff contract stays honest (a structured pending state,
-    never fabricated narrative text) rather than silently drifting once
-    Phase 9 does land content for a different sic/fiscal_year."""
+def test_interpretation_sic_7372_fy2025_is_ready_with_phase_9_content():
+    """Phase 9 (`strategy-consultant`) populated `DELIVERABLES["7372:2025"]`
+    in `app/content/interpretation.py` -- this must now return the real
+    authored deliverable, not the `pending_phase_9` placeholder state."""
     resp = client.get("/api/interpretation", params={"sic": "7372", "fiscal_year": 2025})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ready"
+    assert data["sic"] == "7372"
+    assert data["fiscal_year"] == 2025
+    assert data["author"] == "strategy-consultant"
+    assert "276.2" in data["governing_thought"] or "276,234,048,000" in str(data)
+    assert data["market_size_finding"]["action_title"]
+    assert data["competitive_position_finding"]["action_title"]
+    assert data["methodology_confidence_finding"]["action_title"]
+    assert len(data["key_takeaways"]) >= 1
+
+
+def test_interpretation_other_fiscal_years_are_honestly_pending_phase_9():
+    """No `DELIVERABLES` entry exists for SIC 7372's other real fiscal
+    years -- verifies the Phase 8->9 handoff contract stays honest (a
+    structured pending state, never fabricated narrative text) for every
+    sic/fiscal_year Phase 9 hasn't actually authored, rather than silently
+    drifting once one entry (7372:2025) does land content."""
+    resp = client.get("/api/interpretation", params={"sic": "7372", "fiscal_year": 2010})
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "pending_phase_9"
     assert data["sic"] == "7372"
-    assert data["fiscal_year"] == 2025
+    assert data["fiscal_year"] == 2010
