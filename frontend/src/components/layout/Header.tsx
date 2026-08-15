@@ -9,6 +9,8 @@ const NAV = [
   { to: '/tools', label: 'Tools & Technologies' },
   { to: '/references', label: 'References & Formulas' },
   { to: '/real-world', label: 'Real World Applications' },
+  { to: '/learning', label: 'Learning' },
+  { to: '/glossary', label: 'Glossary' },
 ]
 
 /** The masthead cover-slate wordmark (decision 0007 §2): PUBLIC COMPANY

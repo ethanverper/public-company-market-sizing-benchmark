@@ -9,6 +9,8 @@ import { Results } from '@/pages/Results'
 import { Tools } from '@/pages/Tools'
 import { References } from '@/pages/References'
 import { RealWorld } from '@/pages/RealWorld'
+import { Learning } from '@/pages/Learning'
+import { Glossary } from '@/pages/Glossary'
 
 export default function App() {
   return (
@@ -23,6 +25,8 @@ export default function App() {
             <Route path="/tools" element={<Tools />} />
             <Route path="/references" element={<References />} />
             <Route path="/real-world" element={<RealWorld />} />
+            <Route path="/learning" element={<Learning />} />
+            <Route path="/glossary" element={<Glossary />} />
           </Routes>
         </main>
         <Footer />
