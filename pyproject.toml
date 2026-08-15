@@ -1,17 +1,22 @@
 [project]
 name = "public-company-market-sizing-benchmark"
 version = "0.1.0"
-description = "Phase 3: uv workspace root for the two Dockerized collectors (SEC EDGAR/XBRL, BLS/Census) landing raw data into Snowflake's MARKET_SIZING_DB. See docs/roadmap.md and docs/decisions/0003-phase3-collector-architecture-and-xbrl-normalization.md."
+description = "uv workspace root: Phase 3's two Dockerized collectors (SEC EDGAR/XBRL, BLS/Census) landing raw data into Snowflake's MARKET_SIZING_DB, plus Phase 8's pure-JSON FastAPI backend (`app/`) reading Phases 5-6's already-computed dbt marts. See docs/roadmap.md, docs/decisions/0003-phase3-collector-architecture-and-xbrl-normalization.md, and docs/decisions/0008-phase8-dashboard-api-and-frontend-architecture.md."
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "market-sizing-common",
+]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "httpx>=0.27",
 ]
 
-[tool.uv]
-package = false
+[tool.uv.sources]
+market-sizing-common = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -19,3 +24,10 @@ members = [
     "collectors/edgar",
     "collectors/bls_census",
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
