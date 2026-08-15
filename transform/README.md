@@ -1,14 +1,36 @@
-# Phase 5 — dbt transform
+# Phase 5/6 — dbt transform
 
-Two marts on top of Phase 3/4's `MARKET_SIZING_DB.RAW` landing schema, per
-decision 0002's methodology and
-[`docs/decisions/0005-phase5-dbt-marts-and-sic-naics-crosswalk.md`](../docs/decisions/0005-phase5-dbt-marts-and-sic-naics-crosswalk.md):
+Phase 5 built two marts on top of Phase 3/4's `MARKET_SIZING_DB.RAW` landing
+schema, per decision 0002's methodology and
+[`docs/decisions/0005-phase5-dbt-marts-and-sic-naics-crosswalk.md`](../docs/decisions/0005-phase5-dbt-marts-and-sic-naics-crosswalk.md).
+Phase 6 (`quant-analyst`) extended the same dbt project with the peer
+median/quartile benchmarking statistics and formalized TAM-range/confidence
+methodology decision 0002 named and Phase 5 explicitly deferred — see
+[`docs/decisions/0006-phase6-benchmarking-statistics-and-tam-confidence-methodology.md`](../docs/decisions/0006-phase6-benchmarking-statistics-and-tam-confidence-methodology.md).
 
 | Layer | Models | Materialization | Schema |
 |---|---|---|---|
-| staging | `stg_edgar__companies`, `stg_edgar__xbrl_facts`, `stg_bls__qcew_industry`, `stg_census__industry_receipts`, `stg_sic_naics_crosswalk` | view | `STAGING` |
-| intermediate | `int_edgar_financials_pivoted` | view | `INTERMEDIATE` |
-| marts | `mart_comp_financials`, `mart_market_sizing` | table | `MARTS` |
+| staging | `stg_edgar__companies`, `stg_edgar__xbrl_facts`, `stg_bls__qcew_industry`, `stg_census__industry_receipts`, `stg_sic_naics_crosswalk`, `stg_edgar__sic_index` (Phase 6) | view | `STAGING` |
+| intermediate | `int_edgar_financials_pivoted`, `int_comp_financials_metrics_long` (Phase 6) | view | `INTERMEDIATE` |
+| marts | `mart_comp_financials`, `mart_market_sizing`, `mart_peer_benchmark_stats` (Phase 6), `mart_comp_peer_benchmark` (Phase 6), `mart_tam_estimate` (Phase 6) | table | `MARTS` |
+
+**Phase 6 marts, briefly:**
+- `mart_peer_benchmark_stats` — peer median/p25/p75 for each of decision
+  0002 section 3's nine peer-compared ratios, computed only from
+  `meets_peer_set_criteria = TRUE` rows (Phase 5's own disclosed flag,
+  consumed as instructed, not re-derived). One row per
+  `(sic, fiscal_year, metric_name)`.
+- `mart_comp_peer_benchmark` — the actual competitive-benchmarking answer:
+  every company/period's metric value placed against its peer group as
+  `top_quartile` / `above_median` / `below_median` / `bottom_quartile` (a
+  purely statistical placement, not a good/bad judgment — see the model's
+  own doc block).
+- `mart_tam_estimate` — turns `mart_market_sizing`'s two lenses into a
+  stated TAM range (`tam_low`/`tam_high`, the two real lenses themselves,
+  not an invented confidence pad) plus a `confidence_tier` driven by a live,
+  re-computable sample-coverage ratio against the full known EDGAR SIC
+  universe (`stg_edgar__sic_index`), not a static disclosure that goes stale
+  once `EDGAR_MAX_COMPANIES` is raised.
 
 Seed: `seeds/sic_naics_crosswalk.csv` — the real, official Census Bureau
 1987-SIC-to-1997-NAICS concordance

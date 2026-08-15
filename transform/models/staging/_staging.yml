@@ -86,6 +86,24 @@ models:
         tests:
           - not_null
 
+  - name: stg_edgar__sic_index
+    description: >
+      One row per (sic, cik) discovered in Phase 3's SIC->CIK discovery pull
+      (RAW.SEC_SIC_INDEX), deduped to the most-recently-discovered row.
+      Represents the full known universe of EDGAR filers matching a SIC
+      code, independent of how many of them EDGAR_MAX_COMPANIES actually
+      pulled full financials for (decision 0005's disclosed sample-cap
+      limitation) — Phase 6's mart_tam_estimate uses count(distinct cik) per
+      sic here as the real denominator for its sample-coverage confidence
+      driver.
+    columns:
+      - name: sic
+        tests:
+          - not_null
+      - name: cik
+        tests:
+          - not_null
+
   - name: stg_sic_naics_crosswalk
     description: >
       The official Census Bureau 1987-SIC-to-1997-NAICS concordance

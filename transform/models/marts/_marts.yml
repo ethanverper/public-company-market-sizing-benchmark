@@ -155,3 +155,150 @@ models:
                 quote: true
               config:
                 where: "investigate_flag is not null"
+
+  - name: mart_peer_benchmark_stats
+    description: >
+      Phase 6 (quant-analyst): peer median/quartile statistics across the
+      nine metrics in decision 0002 section 3's four benchmarking categories,
+      computed only from mart_comp_financials rows where
+      meets_peer_set_criteria = TRUE (Phase 5's own disclosed peer-eligibility
+      flag, consumed here per docs/decisions/0005-...md's own explicit
+      hand-off, not re-derived). Grain: one row per (sic, fiscal_year,
+      metric_category, metric_name).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - sic
+              - fiscal_year
+              - metric_name
+    columns:
+      - name: sic
+        tests:
+          - not_null
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: metric_name
+        tests:
+          - not_null
+      - name: peer_n
+        description: Count of peer-eligible companies contributing a non-null observation for this metric/sic/fiscal_year.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: peer_p25
+        description: 25th percentile of the peer-eligible distribution (percentile_cont, linear interpolation).
+      - name: peer_median
+        description: Median of the peer-eligible distribution.
+      - name: peer_p75
+        description: 75th percentile of the peer-eligible distribution.
+      - name: low_n_flag
+        description: "TRUE when peer_n < 5 -- decision 0002 section 3's own stated low-n bar ('peer statistics are directional given n=3'-style caveat), reused rather than a new threshold invented here."
+
+  - name: mart_comp_peer_benchmark
+    description: >
+      Phase 6 (quant-analyst): the actual competitive-benchmarking output
+      decision 0002 issue-tree node B3 asks for -- "where does each comp
+      stand vs. peer median/quartile on each dimension". One row per (cik,
+      period_end, metric_name): the company's own metric value, the peer
+      group's p25/median/p75 it is compared against (from
+      mart_peer_benchmark_stats), and a purely statistical quartile_position
+      label. Includes companies that do not meet_peer_set_criteria
+      themselves (is_peer_eligible = FALSE) shown for context against the
+      eligible-only peer distribution, never counted inside it.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cik
+              - period_end
+              - metric_name
+    columns:
+      - name: cik
+        tests:
+          - not_null
+      - name: metric_name
+        tests:
+          - not_null
+      - name: is_peer_eligible
+        description: Pass-through of mart_comp_financials.meets_peer_set_criteria for this company/period -- whether this row's own value was counted inside the peer distribution it is being compared against.
+      - name: quartile_position
+        description: >
+          Purely statistical placement of metric_value against its peer
+          group's p25/median/p75 (>= convention at boundaries) -- top_quartile,
+          above_median, below_median, or bottom_quartile. Deliberately not a
+          good/bad judgment (see model doc block): a directional
+          "better/worse" read is a category-specific interpretive call left
+          to this agent's own written interpretation / Phase 9, not baked
+          into this label. NULL when no peer statistics exist for this
+          (sic, fiscal_year, metric_name) or when metric_value itself is
+          NULL.
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - top_quartile
+                  - above_median
+                  - below_median
+                  - bottom_quartile
+                quote: true
+              config:
+                where: "quartile_position is not null"
+
+  - name: mart_tam_estimate
+    description: >
+      Phase 6 (quant-analyst): formalizes mart_market_sizing's two lenses
+      into a stated TAM range (tam_low/tam_high) and a confidence_tier, per
+      decision 0002 section 2's "always a range, never a bare point figure"
+      requirement and this project's roadmap Phase 6 entry. tam_low/tam_high
+      are the two already-computed lens figures themselves (least/greatest),
+      not an invented +/-X% confidence pad (see model doc block for the full
+      reasoning). confidence_tier is driven in part by
+      sample_coverage_ratio, a live, re-computable measure of decision
+      0005's disclosed EDGAR_MAX_COMPANIES=25 sample-cap limitation, not a
+      static disclosure that would go stale once the cap is raised.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - sic
+              - fiscal_year
+    columns:
+      - name: sic
+        tests:
+          - not_null
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: tam_low
+        tests:
+          - not_null
+      - name: tam_high
+        tests:
+          - not_null
+      - name: sample_coverage_ratio
+        description: filer_count / sic_index_total_ciks -- share of the full known EDGAR SIC universe (stg_edgar__sic_index) actually resolved with financials in this fiscal year's Lens 1 aggregate.
+      - name: primary_lens
+        description: "Which lens should be presented as 'the market' headline for this sic/fiscal_year, per decision 0002 section 2's coverage-band-dependent framing: lens1_public_filer_aggregate, both_lenses_material, lens2_total_industry, lens1_only_no_crosscheck, or undetermined."
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - lens1_public_filer_aggregate
+                  - both_lenses_material
+                  - lens2_total_industry
+                  - lens1_only_no_crosscheck
+                  - undetermined
+      - name: confidence_tier
+        description: "low/moderate/high, computed from investigate_flag, Lens 2 availability, filer_count, and sample_coverage_ratio -- see model doc block for the exact rule. Never 'high' when mart_market_sizing.investigate_flag fired."
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - low
+                  - moderate
+                  - high

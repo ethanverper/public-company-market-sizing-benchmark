@@ -23,3 +23,37 @@ models:
             combination_of_columns:
               - cik
               - period_end
+
+  - name: int_comp_financials_metrics_long
+    description: >
+      Phase 6: unpivots mart_comp_financials' nine peer-compared ratios
+      (decision 0002 section 3's four benchmarking categories) from wide to
+      long form, one row per (cik, period_end, metric_name). No ratio
+      arithmetic happens here — every metric_value is passed through
+      unchanged from mart_comp_financials; this model only reshapes.
+    columns:
+      - name: cik
+        tests:
+          - not_null
+      - name: metric_name
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - revenue_growth_yoy
+                  - revenue_cagr_3yr
+                  - gross_margin
+                  - operating_margin
+                  - net_margin
+                  - sga_pct_revenue
+                  - rnd_pct_revenue
+                  - asset_turnover
+                  - leverage_debt_to_equity
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cik
+              - period_end
+              - metric_name
