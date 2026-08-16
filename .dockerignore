@@ -1,0 +1,47 @@
+# Build context for both collectors is the repo root (see
+# docker-compose.yml / collectors/*/Dockerfile). Neither Dockerfile ever
+# COPYs any of these into an image today -- each one explicitly whitelists
+# only pyproject.toml/uv.lock, sql/, and its own collectors/*/src -- but
+# excluding them here means the build context sent to the Docker daemon
+# never includes secrets, VCS history, or local run state either, as
+# defense in depth against a future accidental `COPY .`. Same fix as
+# cross-cloud-spend-trace's docs/decisions/0008-phase7-security-review.md
+# finding 3; see docs/decisions/0011-phase11-security-review.md finding here.
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# VCS
+.git/
+.gitignore
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Airflow local state (metadata db, logs, generated auth passwords) and dbt
+# local state -- never needed by either collector's build, and
+# orchestration/airflow_home/simple_auth_manager_passwords.json.generated
+# specifically holds a real local credential that has no reason to ever
+# enter a Docker build context.
+orchestration/.venv-airflow/
+orchestration/airflow_home/
+transform/.venv-dbt/
+transform/target/
+transform/dbt_packages/
+transform/logs/
+
+# Frontend (not part of either collector image)
+frontend/node_modules/
+frontend/dist/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/

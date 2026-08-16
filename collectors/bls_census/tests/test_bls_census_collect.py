@@ -99,3 +99,24 @@ def test_collect_census_receipts_returns_real_data():
     assert len(rows) >= 1
     receipts = rows[0][5]  # RECEIPTS column
     assert receipts is not None and receipts > 0
+
+
+def test_census_network_failure_does_not_leak_api_key_in_exception():
+    """Phase 11 security review regression test (CWE-532): requests/urllib3
+    embed the *full* request URL in their own exception messages on a
+    network-level failure — and Census's API puts the key in the query
+    string (its own API design, not this collector's choice), so an
+    unhandled ConnectionError/Timeout would otherwise leak the raw
+    CENSUS_API_KEY into Airflow task logs / container logs / any
+    uncaught-exception traceback. A real (not mocked) connection failure is
+    forced by pointing at an unreachable local port — same 'live, not
+    mocked' precedent as the rest of this test file — and asserts the
+    collector's own RuntimeError wrapper has redacted the key before it
+    could ever be logged."""
+    fake_key = "REGRESSION_TEST_SECRET_VALUE_DO_NOT_LEAK"
+    client = CensusClient(api_key=fake_key)
+    client.BASE_URL = "https://127.0.0.1:1/data"  # unreachable: real connection refused/timeout
+    with pytest.raises(RuntimeError) as exc_info:
+        client.economic_census_receipts("511210", vintage_year=2017)
+    assert fake_key not in str(exc_info.value)
+    assert "***" in str(exc_info.value)

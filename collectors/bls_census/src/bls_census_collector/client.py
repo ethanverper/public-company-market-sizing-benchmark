@@ -111,8 +111,23 @@ class CensusClient:
             f"{self.BASE_URL}/{vintage_year}/ecnbasic"
             f"?get=NAICS2017,RCPTOT,ESTAB,EMP,PAYANN,FIRM&for=us:*&NAICS2017={naics_code}&key={key}"
         )
-        response = self.session.get(url, timeout=30)
-        response.raise_for_status()
+        # The key lives in the query string (Census's API design, not this
+        # collector's choice). requests/urllib3 embed the *full* request URL
+        # -- key included -- in their own exception messages on network-level
+        # failures (timeout, connection error, DNS failure), which would
+        # otherwise leak the raw key into Airflow task logs / container logs
+        # / any uncaught-exception traceback (Phase 11 security review,
+        # finding: CWE-532). Catch here and re-raise with the same key
+        # redaction already applied to the persisted source_url below, before
+        # any framework code gets a chance to log the raw URL.
+        try:
+            response = self.session.get(url, timeout=30)
+            response.raise_for_status()
+        except requests.exceptions.RequestException as exc:
+            raise RuntimeError(
+                f"Census API request failed ({type(exc).__name__}): "
+                f"{str(exc).replace(key, '***')}"
+            ) from None
         # An invalid/missing key doesn't raise via status code — Census
         # redirects to an HTML "Missing Key" page with a final 200 (verified
         # live while building this collector), so a content-type check is the
